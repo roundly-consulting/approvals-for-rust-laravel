@@ -7,8 +7,60 @@ use subtle::ConstantTimeEq;
 use crate::enums::ConfirmationStatus;
 use crate::error::ApprovalsError;
 use crate::events::ApprovalConfirmationExpired;
-use crate::support::keys::{key_of, reference};
+use crate::support::keys::{self, key_of, reference};
 use crate::support::time;
+
+/// The stored payload hash of a confirmation. Its `Debug` is redacted, so the model, the
+/// confirmation events and any log line that prints them never carry it; read it with
+/// [`as_str`](Self::as_str), and compare with [`ApprovalConfirmation::matches_payload`].
+#[derive(Clone, Default, PartialEq, Eq, laravel::Newtype)]
+pub struct PayloadHash(String);
+
+impl PayloadHash {
+    /// The hash.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for PayloadHash {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("PayloadHash(<redacted>)")
+    }
+}
+
+impl std::ops::Deref for PayloadHash {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for PayloadHash {
+    fn from(hash: String) -> Self {
+        Self(hash)
+    }
+}
+
+impl From<&str> for PayloadHash {
+    fn from(hash: &str) -> Self {
+        Self(hash.to_owned())
+    }
+}
+
+impl PartialEq<str> for PayloadHash {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl PartialEq<&str> for PayloadHash {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}
 
 /// A single-use confirmation (`approval_confirmations`): one person confirms one exact action
 /// (its payload hash) on a subject, once. The hash never serializes.
@@ -26,7 +78,7 @@ pub struct ApprovalConfirmation {
     pub person_id: i64,
     /// The hash of the exact action.
     #[serde(skip)]
-    pub payload_hash: String,
+    pub payload_hash: PayloadHash,
     /// Its status.
     #[default]
     pub status: ConfirmationStatus,
@@ -127,13 +179,13 @@ impl ApprovalConfirmation {
     /// Whether `person` is the one it is addressed to.
     #[must_use]
     pub fn is_addressed_to(&self, person: &ModelRef) -> bool {
-        self.person_type == person.kind && self.person_id.to_string() == person.id.to_string().trim_end()
+        self.person_type == person.kind && keys::is_stored(self.person_id, &person.id)
     }
 
     /// Whether it is about `subject`.
     #[must_use]
     pub fn is_for(&self, subject: &ModelRef) -> bool {
-        self.subject_type == subject.kind && self.subject_id.to_string() == subject.id.to_string().trim_end()
+        self.subject_type == subject.kind && keys::is_stored(self.subject_id, &subject.id)
     }
 
     /// Whether `hash` is its payload hash, compared in constant time.
@@ -216,7 +268,7 @@ impl ApprovalConfirmationFactory {
             subject_id: fake.number(1_i64..=1_000_000),
             person_type: "user",
             person_id: fake.number(1_i64..=1_000_000),
-            payload_hash: fake.alphanumeric(64),
+            payload_hash: PayloadHash::from(fake.alphanumeric(64)),
             status: ConfirmationStatus::Pending,
             expires_at: Some(time::plus_seconds(time::now(), 900)),
         })

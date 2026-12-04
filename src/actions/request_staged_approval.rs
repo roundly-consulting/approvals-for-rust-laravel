@@ -39,7 +39,7 @@ impl RequestStagedApproval {
             required.push(stage_required);
         }
         let fingerprint = fingerprint::current(&models, &input.subject).await?;
-        let total: i64 = required.iter().sum();
+        let total = required.iter().copied().fold(0_i64, i64::saturating_add);
         let (request, first) = shared::transaction(async || {
             let request = create!(ApprovalRequest {
                 subject_type: input.subject.kind.as_str(),

@@ -4,7 +4,7 @@ use laravel::db;
 use laravel::time::Timestamp;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
-use crate::actions::shared::framework;
+use crate::actions::shared::{committed, framework, keep};
 use crate::enums::{ConfirmationRefusal, ConfirmationStatus};
 use crate::error::ApprovalsError;
 use crate::models::ApprovalConfirmation;
@@ -39,13 +39,15 @@ pub(crate) async fn claim_or_refuse(
     now: Timestamp,
 ) -> Result<(), ApprovalsError> {
     let start = confirmation.clone();
-    let claimed = db::transaction_with_attempts(3, async move |_tx| {
+    let slot = std::sync::Mutex::new(None);
+    let outcome = db::transaction_with_attempts(3, async |_tx| {
         let mut row = start;
         let claimed = row.claim(outcome, reason, Some(now)).await.map_err(framework)?;
-        Ok((claimed, row))
+        keep(&slot, (claimed, row));
+        Ok(())
     })
-    .await
-    .map_err(ApprovalsError::lift)?;
+    .await;
+    let claimed = committed(outcome, &slot).map_err(ApprovalsError::lift)?;
     let (claimed, row) = claimed;
     *confirmation = row;
     if claimed {

@@ -5,7 +5,7 @@ use crate::data;
 use crate::enums::ConfirmationStatus;
 use crate::error::ApprovalsError;
 use crate::events::ApprovalConfirmationRequested;
-use crate::models::ApprovalConfirmation;
+use crate::models::{ApprovalConfirmation, PayloadHash};
 use crate::support::{keys, time};
 
 /// Asks one person to confirm one exact action (its payload hash) on a subject, once.
@@ -41,7 +41,7 @@ impl RequestConfirmation {
             subject_id: subject_id,
             person_type: input.person.kind.as_str(),
             person_id: person_id,
-            payload_hash: input.payload_hash.as_str(),
+            payload_hash: PayloadHash::from(input.payload_hash.as_str()),
             status: ConfirmationStatus::Pending,
             expires_at: expires_at,
         })

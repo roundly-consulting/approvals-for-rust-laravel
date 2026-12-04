@@ -41,7 +41,7 @@ pub fn evaluate(rule: ApprovalRule, tally: &DecisionTally) -> Option<ApprovalSta
                 return None;
             }
             let unreachable = tally.outstanding_weight.map_or(tally.outstanding_count == 0, |weight| {
-                tally.approved_weight + weight < threshold
+                tally.approved_weight.saturating_add(weight) < threshold
             });
             unreachable.then_some(ApprovalStatus::Rejected)
         }

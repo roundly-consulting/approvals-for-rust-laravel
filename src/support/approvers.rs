@@ -6,7 +6,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use crate::data::NamedApprover;
 use crate::enums::ApprovalRule;
 use crate::error::ApprovalsError;
-use crate::support::keys::key_of;
+use crate::support::keys::{self, key_of};
 use crate::support::registry::HostModels;
 
 /// Names `approvers` once each (by type and key), with the weight each carries on `subject`.
@@ -35,7 +35,10 @@ pub(crate) async fn name(
 pub(crate) fn unique(approvers: &[ModelRef]) -> Vec<ModelRef> {
     let mut unique: Vec<ModelRef> = Vec::new();
     for approver in approvers {
-        if !unique.contains(approver) {
+        if !unique
+            .iter()
+            .any(|seen| seen.kind == approver.kind && keys::same(&seen.id, &approver.id))
+        {
             unique.push(approver.clone());
         }
     }
@@ -104,7 +107,12 @@ pub(crate) fn ensure_reachable(
     }
     let threshold = quorum.unwrap_or(required);
     let reachable = if !named.is_empty() {
-        Some(named.iter().map(|approver| approver.weight).sum::<i64>())
+        Some(
+            named
+                .iter()
+                .map(|approver| approver.weight)
+                .fold(0_i64, i64::saturating_add),
+        )
     } else if rule == ApprovalRule::Quorum && required > 0 {
         Some(required)
     } else {

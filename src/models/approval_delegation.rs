@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::error::ApprovalsError;
-use crate::support::keys::{key_of, reference};
+use crate::support::keys::{self, key_of, reference};
 use crate::support::time;
 
 /// An approver (the delegator) handing its approval authority to a delegate for a window,
@@ -137,7 +137,7 @@ impl ApprovalDelegation {
         }
         scope.is_some_and(|scope| {
             self.scope_type.as_deref() == Some(scope.kind.as_str())
-                && self.scope_id.map(|id| id.to_string()) == Some(scope.id.to_string())
+                && self.scope_id.is_some_and(|id| keys::is_stored(id, &scope.id))
         })
     }
 

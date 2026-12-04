@@ -46,6 +46,11 @@ impl Reject {
             Err(error) => return Err(error),
         };
         if !recorded.changed {
+            // The same decision is already recorded; its round may still be unresolved when the
+            // call that wrote it lost its follow-up (a dropped future), so settle it now.
+            if let Some(mut request) = target.request {
+                request.resolve().await?;
+            }
             return Ok(recorded.approval);
         }
         if let Some((superseded, from)) = recorded.superseded {

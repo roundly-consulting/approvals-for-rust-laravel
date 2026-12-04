@@ -194,13 +194,22 @@ impl Check<'_> {
                 unavailable.push(approver.clone());
             }
         }
-        let available_weight: i64 = available.iter().map(|approver| approver.weight).sum();
+        let available_weight = available
+            .iter()
+            .map(|approver| approver.weight)
+            .fold(0_i64, i64::saturating_add);
         let count = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
         Ok(match rule {
             ApprovalRule::Any => !approved.is_empty() || !available.is_empty(),
-            ApprovalRule::Unanimous => rejected == 0 && count(approved.len()) + count(available.len()) >= required,
+            ApprovalRule::Unanimous => {
+                rejected == 0 && count(approved.len()).saturating_add(count(available.len())) >= required
+            }
             ApprovalRule::Quorum | ApprovalRule::Weighted => {
-                approved.iter().map(|decision| decision.weight).sum::<i64>() + available_weight
+                approved
+                    .iter()
+                    .map(|decision| decision.weight)
+                    .fold(0_i64, i64::saturating_add)
+                    .saturating_add(available_weight)
                     >= quorum.unwrap_or(required)
             }
         })

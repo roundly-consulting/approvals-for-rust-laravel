@@ -16,12 +16,13 @@ pub fn second(instant: Timestamp) -> Timestamp {
     Timestamp::from_second(instant.as_second()).unwrap_or(instant)
 }
 
-/// `seconds` after `instant` (saturating).
+/// `seconds` after `instant`, saturating at the last (or first) whole second a timestamp can
+/// hold: a lifetime too long to represent means "practically never", never "now".
 #[must_use]
 pub fn plus_seconds(instant: Timestamp, seconds: i64) -> Timestamp {
     instant
         .checked_add(laravel::time::SignedDuration::from_secs(seconds))
-        .unwrap_or(instant)
+        .unwrap_or_else(|_| second(if seconds < 0 { Timestamp::MIN } else { Timestamp::MAX }))
 }
 
 /// `instant` as `2026-10-02T08:00:00+00:00` (PHP's `toIso8601String()` in UTC).

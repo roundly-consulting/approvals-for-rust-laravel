@@ -12,7 +12,7 @@ use crate::events::{
     StatusSubject,
 };
 use crate::models::{Approval, ApprovalRequestStage};
-use crate::support::keys::{key_of, reference};
+use crate::support::keys::{self, key_of, reference};
 use crate::support::{rules, time};
 
 /// A multi-approver round on a subject (`approval_requests`): its rule, the approvers it names
@@ -96,7 +96,7 @@ impl ApprovalRequest {
     #[must_use]
     pub fn belongs_to(&self, subject: &ModelRef) -> bool {
         self.subject_type.as_deref() == Some(subject.kind.as_str())
-            && self.subject_id.map(|id| id.to_string()) == Some(subject.id.to_string())
+            && self.subject_id.is_some_and(|id| keys::is_stored(id, &subject.id))
     }
 
     /// The approvers a flat round names; empty when anyone may decide. A staged round names its
@@ -505,10 +505,12 @@ pub fn tally(
             .iter()
             .filter(|decision| decision.status == status)
             .map(|decision| decision.weight)
-            .sum()
+            .fold(0_i64, i64::saturating_add)
     };
     let (outstanding_count, outstanding_weight) = if named.is_empty() {
-        let count = (required - i64::try_from(decided.len()).unwrap_or(i64::MAX)).max(0);
+        let count = required
+            .saturating_sub(i64::try_from(decided.len()).unwrap_or(i64::MAX))
+            .max(0);
         (count, (rule != ApprovalRule::Weighted).then_some(count))
     } else {
         let outstanding: Vec<&NamedApprover> = named
@@ -517,7 +519,12 @@ pub fn tally(
             .collect();
         (
             i64::try_from(outstanding.len()).unwrap_or(i64::MAX),
-            Some(outstanding.iter().map(|approver| approver.weight).sum()),
+            Some(
+                outstanding
+                    .iter()
+                    .map(|approver| approver.weight)
+                    .fold(0_i64, i64::saturating_add),
+            ),
         )
     };
     DecisionTally {

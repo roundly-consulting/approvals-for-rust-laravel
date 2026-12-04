@@ -7,7 +7,7 @@ mod approval_request;
 mod approval_request_stage;
 
 pub use approval::{Approval, ApprovalFactory};
-pub use approval_confirmation::{ApprovalConfirmation, ApprovalConfirmationFactory};
+pub use approval_confirmation::{ApprovalConfirmation, ApprovalConfirmationFactory, PayloadHash};
 pub use approval_delegation::{ApprovalDelegation, ApprovalDelegationFactory};
 pub use approval_request::{ApprovalRequest, ApprovalRequestFactory, tally};
 pub use approval_request_stage::{ApprovalRequestStage, ApprovalRequestStageFactory};

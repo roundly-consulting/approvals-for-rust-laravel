@@ -1,7 +1,11 @@
+use laravel::stream::TryStreamExt;
+
 use crate::data;
 use crate::error::ApprovalsError;
 use crate::models::ApprovalConfirmation;
 use crate::support::time;
+
+const PAGE: u64 = 200;
 
 /// Lapses the open confirmations past their expiry, optionally only on one subject type.
 /// Returns how many it lapsed.
@@ -21,10 +25,15 @@ impl ExpireConfirmations {
             Some(kind) => query.filter(ApprovalConfirmation::subject_type.eq(kind.as_str())),
             None => query,
         };
+        // Walked in id pages of 200, like the PHP twin's `lazyById(200)`: a sweep after a long gap
+        // never loads every overdue row at once.
+        let mut pages = query.chunk_by_id(PAGE);
         let mut count = 0;
-        for mut confirmation in query.order_by(ApprovalConfirmation::id.asc()).get().await? {
-            if confirmation.lapse_if_overdue(Some(now)).await? {
-                count += 1;
+        while let Some(page) = pages.try_next().await? {
+            for mut confirmation in page {
+                if confirmation.lapse_if_overdue(Some(now)).await? {
+                    count += 1;
+                }
             }
         }
         Ok(count)

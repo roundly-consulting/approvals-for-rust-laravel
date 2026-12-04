@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::models::Approval;
+use crate::support::keys;
 
 /// One approver named on a request or stage: the morph type and key that identify it, and the
 /// weight it carried when the request was opened.
@@ -42,23 +43,24 @@ impl NamedApprover {
         ModelRef::new(self.kind.clone(), self.id.clone())
     }
 
-    /// Whether `model` is this approver. Keys compare as text, so an integer key read back from
-    /// JSON still matches a numeric string, and the other way round.
+    /// Whether `model` is this approver. Keys compare in their canonical form, so an integer key
+    /// read back from JSON matches a numeric string (`"05"`, `"+5"`, `"5 "`), and the other way
+    /// round: the guards see the same actor the database does.
     #[must_use]
     pub fn matches(&self, model: &ModelRef) -> bool {
-        model.kind == self.kind && model.id.to_string() == self.id.to_string()
+        model.kind == self.kind && keys::same(&model.id, &self.id)
     }
 
     /// Whether `other` names the same actor (the weight aside).
     #[must_use]
     pub fn is(&self, other: &Self) -> bool {
-        self.kind == other.kind && self.id.to_string() == other.id.to_string()
+        self.kind == other.kind && keys::same(&self.id, &other.id)
     }
 
     /// Whether `decision` was recorded with this approver as its actor.
     #[must_use]
     pub fn is_actor_of(&self, decision: &Approval) -> bool {
-        decision.actor_type == self.kind && decision.actor_id.to_string() == self.id.to_string()
+        decision.actor_type == self.kind && keys::is_stored(decision.actor_id, &self.id)
     }
 
     /// The stored form: one entry of an `approvers` column.

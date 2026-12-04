@@ -612,8 +612,9 @@ impl Sweep {
     }
 }
 
-/// Asking one person to confirm one exact action (its payload hash) on a subject, once.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Asking one person to confirm one exact action (its payload hash) on a subject, once. Its
+/// `Debug` leaves the hash out.
+#[derive(Clone, PartialEq, Eq)]
 pub struct RequestConfirmation {
     /// What the confirmation is about.
     pub subject: ModelRef,
@@ -623,6 +624,18 @@ pub struct RequestConfirmation {
     pub payload_hash: String,
     /// When it lapses (`APPROVALS_CONFIRMATION_EXPIRY` from now when `None`).
     pub expires_at: Option<Timestamp>,
+}
+
+impl std::fmt::Debug for RequestConfirmation {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RequestConfirmation")
+            .field("subject", &self.subject)
+            .field("person", &self.person)
+            .field("payload_hash", &"<redacted>")
+            .field("expires_at", &self.expires_at)
+            .finish()
+    }
 }
 
 impl RequestConfirmation {

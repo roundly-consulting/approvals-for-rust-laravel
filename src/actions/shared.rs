@@ -56,11 +56,45 @@ pub(crate) fn framework(error: ApprovalsError) -> laravel::Error {
     }
 }
 
+/// The value a transaction committed. A deferred listener that fails after the commit
+/// (`AfterCommitError`) doesn't undo the write, so the caller carries on with the value (and
+/// resolves the round, dispatches its events) while the listener's error is reported. Treating it
+/// as a failure would drop everything that follows the commit, and a retry would find the write
+/// already done.
+pub(crate) fn committed<T>(
+    outcome: laravel::Result<()>,
+    slot: &std::sync::Mutex<Option<T>>,
+) -> Result<T, laravel::Error> {
+    let take = || slot.lock().ok().and_then(|mut value| value.take());
+    match outcome {
+        Ok(()) => take().ok_or_else(|| laravel::Error::from(unreachable_round())),
+        Err(error) if error.is::<db::AfterCommitError>() => match take() {
+            Some(value) => {
+                laravel::report(error);
+                Ok(value)
+            }
+            None => Err(error),
+        },
+        Err(error) => Err(error),
+    }
+}
+
+/// Keeps `value` for [`committed`].
+pub(crate) fn keep<T>(slot: &std::sync::Mutex<Option<T>>, value: T) {
+    if let Ok(mut kept) = slot.lock() {
+        *kept = Some(value);
+    }
+}
+
 /// Runs `work` in a transaction.
 pub(crate) async fn transaction<T>(work: impl AsyncFnOnce() -> Result<T, ApprovalsError>) -> Result<T, ApprovalsError> {
-    db::transaction(async move |_tx| work().await.map_err(framework))
-        .await
-        .map_err(ApprovalsError::lift)
+    let slot = std::sync::Mutex::new(None);
+    let outcome = db::transaction(async |_tx| {
+        keep(&slot, work().await.map_err(framework)?);
+        Ok(())
+    })
+    .await;
+    committed(outcome, &slot).map_err(ApprovalsError::lift)
 }
 
 /// Runs `work` in a transaction, again (up to three attempts) when a concurrent writer took the
@@ -71,7 +105,13 @@ pub(crate) async fn write_in_slot<T>(
     let mut attempt = 1;
     loop {
         let work = work.clone();
-        match db::transaction(async move |_tx| work().await.map_err(framework)).await {
+        let slot = std::sync::Mutex::new(None);
+        let outcome = db::transaction(async |_tx| {
+            keep(&slot, work().await.map_err(framework)?);
+            Ok(())
+        })
+        .await;
+        match committed(outcome, &slot) {
             Ok(value) => return Ok(value),
             Err(error) if attempt < 3 && db::is_unique_violation(&error) => attempt += 1,
             Err(error) => return Err(ApprovalsError::lift(error)),
