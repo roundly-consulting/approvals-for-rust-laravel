@@ -146,6 +146,10 @@ async fn huge_required_counts_dont_overflow(_app: Application) -> laravel::Resul
         .await;
     // Refused or stored, never a panic.
     let _ = result;
+    // The fixture stores weights in an integer column, which PostgreSQL bounds to i32.
+    if !common::on_sqlite() {
+        return Ok(());
+    }
     let heavy = (
         common::weighted("a", i64::MAX).await?,
         common::weighted("b", i64::MAX).await?,

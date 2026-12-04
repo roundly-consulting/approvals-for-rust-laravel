@@ -4458,6 +4458,10 @@ name = "options-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "passkeys-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "query-builder-for-rust-laravel"
 version = "0.1.0"
 
