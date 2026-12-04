@@ -1,62 +1,74 @@
 //! The README's usage example, run as written.
 
-use std::sync::Arc;
+mod common;
 
-use laravel::testing::prelude::*;
-use package_template_for_rust_laravel::{
-    PackageTemplateApi, PackageTemplateFake, PackageTemplateServiceProvider, package_template,
+use approvals_for_rust_laravel::{
+    ApprovalStatus, ApprovalsError, ApprovalsServiceProvider, Approve, GivesApprovals, HasApprovals, OpenRequest,
+    RequiresApproval, approvals,
 };
-use package_toolkit_for_rust_laravel::locale;
+use laravel::model::{create, model};
+use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
+
+#[model(table = "users", morph = "readme_user")]
+struct User {
+    id: i64,
+    #[default]
+    name: String,
+    #[default]
+    weight: i64,
+    created_at: Option<Timestamp>,
+    updated_at: Option<Timestamp>,
+    deleted_at: Option<Timestamp>,
+}
+
+#[model(table = "posts", morph = "invoice")]
+struct Invoice {
+    id: i64,
+    #[default]
+    title: String,
+    version: Option<String>,
+    created_at: Option<Timestamp>,
+    updated_at: Option<Timestamp>,
+}
+
+impl GivesApprovals for User {}
+impl HasApprovals for Invoice {}
+impl RequiresApproval for Invoice {}
 
 fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider).create()
+    common::configure_with(
+        ApprovalsServiceProvider::new()
+            .approver::<User>()
+            .approvable::<Invoice>(),
+    )
+    .create()
 }
 
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "2")])
-        .create()
-}
-
+#[rustfmt::skip]
 #[laravel::test(app = create)]
-async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada!");
+async fn the_readme_example_works(_app: Application) -> laravel::Result<()> {
+    let (lead, qa, pm, intern) = (
+        create!(User { name: "lead" }).await?,
+        create!(User { name: "qa" }).await?,
+        create!(User { name: "pm" }).await?,
+        create!(User { name: "intern" }).await?,
+    );
+    let invoice = create!(Invoice { title: "INV-1" }).await?;
 
-    locale::set("sk");
-    assert_eq!(package_template().await?.greet("Ada").await?, "Ahoj, Ada!");
+    let invoice_ref = ModelRef::of(&invoice);
+    approvals().await?
+        .open_request(OpenRequest::new(invoice_ref.clone()).from([ModelRef::of(&lead), ModelRef::of(&qa), ModelRef::of(&pm)]).quorum(2))
+        .await?;
+
+    lead.approve(&invoice_ref, None).await?;
+    assert_eq!(invoice.current_approval_status().await?, ApprovalStatus::Pending);
+
+    assert!(matches!(intern.approve(&invoice_ref, None).await, Err(ApprovalsError::NotAnApprover { .. })));
+
+    approvals().await?.approve(Approve::new(invoice_ref, ModelRef::of(&qa)).because("Totals check out")).await?;
+    assert_eq!(invoice.current_approval_status().await?, ApprovalStatus::Approved);
+    assert!(invoice.is_approved().await?);
     Ok(())
-}
-
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
-    Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(PackageTemplateFake::default());
-    app.swap_as(fake.clone() as Arc<dyn PackageTemplateApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(package_template().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
-    Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    PackageTemplateFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "PACKAGE_TEMPLATE_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "9")])
-        .create();
 }

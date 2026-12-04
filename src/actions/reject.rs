@@ -1,0 +1,77 @@
+use crate::actions::shared::{self, DecisionFields};
+use crate::data;
+use crate::enums::ApprovalStatus;
+use crate::error::ApprovalsError;
+use crate::events::{ApprovalRejected, StatusSubject};
+use crate::models::Approval;
+use crate::support::registry::host_models;
+
+/// Records a rejection: in the approvable's open round when it has one, standalone otherwise,
+/// and resolves the round. Rejecting over an earlier approval withdraws that approval: only the
+/// actor's latest decision counts. Rejecting again in the same slot is a no-op.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Reject;
+
+impl Reject {
+    /// Runs it.
+    ///
+    /// # Errors
+    ///
+    /// [`ApprovalsError`]: the gate refused the actor, it isn't a named approver, the round is
+    /// closed or the subject changed, or a database error.
+    pub async fn execute(&self, input: data::Reject) -> Result<Approval, ApprovalsError> {
+        shared::authorize(&input.actor, &input.approvable).await?;
+        let fields = DecisionFields {
+            reason: input.reason.clone(),
+            expires_at: None,
+            weight: input.weight,
+        };
+        let models = host_models().await;
+        let attempt = async {
+            let target = shared::decision_target(&models, &input.actor, &input.approvable, input.request, true).await?;
+            shared::guard_subject_version(&models, &target).await?;
+            shared::lapse_overdue_decision(&target).await?;
+            let recorded = shared::write_in_slot(async || {
+                shared::write_decision(&models, &target, ApprovalStatus::Rejected, &fields).await
+            })
+            .await?;
+            Ok::<_, ApprovalsError>((target, recorded))
+        };
+        let (target, recorded) = match attempt.await {
+            Ok(done) => done,
+            Err(closed @ ApprovalsError::ClosedRequest { .. }) => {
+                return shared::held_in_closed_round(closed, &input.actor, &input.approvable, ApprovalStatus::Rejected)
+                    .await;
+            }
+            Err(error) => return Err(error),
+        };
+        if !recorded.changed {
+            return Ok(recorded.approval);
+        }
+        if let Some((superseded, from)) = recorded.superseded {
+            shared::status_changed(
+                StatusSubject::Approval(superseded),
+                from,
+                ApprovalStatus::Cancelled,
+                Some(target.actor.clone()),
+            )
+            .await?;
+        }
+        ApprovalRejected {
+            approval: recorded.approval.clone(),
+        }
+        .dispatch()
+        .await?;
+        shared::status_changed(
+            StatusSubject::Approval(recorded.approval.clone()),
+            recorded.from,
+            ApprovalStatus::Rejected,
+            Some(target.actor.clone()),
+        )
+        .await?;
+        if let Some(mut request) = target.request {
+            request.resolve().await?;
+        }
+        Ok(recorded.approval)
+    }
+}

@@ -1,39 +1,62 @@
-//! Package Template for Laravel Rust.
+//! # Approvals for Laravel Rust
+//!
+//! Approval workflows for your models: one-off approvals and rejections, multi-approver rounds
+//! under the any, unanimous, quorum and weighted rules, staged pipelines, workflow presets,
+//! delegation (optionally limited to a team or tenant), subject fingerprints, expiry, threshold
+//! re-checks and single-use confirmations. The Rust twin of `approvals-for-laravel`: same
+//! tables, same rules, same messages.
 //!
 //! The public API comes in three layers that run the same code:
 //!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
+//! - [`approvals()`]: the facade stand-in, resolving the [`ApprovalsApi`] contract from the
+//!   container (a test can swap in [`ApprovalsFake`]);
+//! - [`ApprovalsManager`]: the contract's implementation, for dependency injection;
 //! - [`actions`]: the use cases themselves.
 //!
-//! Register [`PackageTemplateServiceProvider`] in your application:
-//!
 //! ```ignore
-//! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
-//! });
+//! use approvals_for_rust_laravel::{ApprovalsServiceProvider, GivesApprovals, OpenRequest, approvals};
+//!
+//! providers.add(ApprovalsServiceProvider::new().approver::<User>().approvable::<Post>());
+//!
+//! approvals().await?.open_request(OpenRequest::new(ModelRef::of(&post)).from([ModelRef::of(&ada)])).await?;
+//! ada.approve(&ModelRef::of(&post), None).await?;
 //! ```
 
-use laravel::container::Inject;
-
 pub mod actions;
+/// The `approvals:*` console commands.
+pub mod commands;
 mod config;
 mod contract;
+pub mod data;
+mod enums;
+mod error;
+pub mod events;
 mod fake;
+mod helper;
 mod manager;
+pub mod models;
 mod provider;
+pub mod support;
+mod traits;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
+pub use config::{Ability, ApprovalsConfig, Flag, Lifetime, Workflows};
+pub use contract::ApprovalsApi;
+pub use data::{
+    ApprovalProgress, Approve, Ask, Cancel, Close, DecisionTally, Delegate, NamedApprover, OpenRequest,
+    OpenStagedRequest, OpenWorkflowRequest, Recheck, Reject, ReplaceFlatApprovers, ReplaceStageApprovers,
+    RequestConfirmation, StageDefinition, SubjectRounds, Sweep, ThresholdVerdict, WorkflowPreset, WorkflowStagePreset,
+};
+pub use enums::{
+    ApprovalOperation, ApprovalRule, ApprovalStatus, ConfirmationRefusal, ConfirmationStatus, FingerprintMode,
+};
+pub use error::ApprovalsError;
+pub use fake::{ApprovalsFake, OperationContext, OperationResult, RecordedOperation};
+pub use helper::approvals;
+pub use manager::ApprovalsManager;
+pub use models::{Approval, ApprovalConfirmation, ApprovalDelegation, ApprovalRequest, ApprovalRequestStage};
+pub use provider::ApprovalsServiceProvider;
+pub use support::contracts::{DecisionGate, ResolvesDelegationScope, ResolvesExcludedApprovers};
+pub use traits::{GivesApprovals, HasApprovals, RequiresApproval};
 
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
-
-/// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
-}
+/// The translation namespace: `approvals::confirmations.refused.used`.
+pub const NAMESPACE: &str = "approvals";
