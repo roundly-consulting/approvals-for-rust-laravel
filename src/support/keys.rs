@@ -4,34 +4,23 @@ use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 
 use crate::error::ApprovalsError;
 
-/// The integer key of `reference` (a numeric string counts).
+/// The integer key of `reference`: an integer, or a string in its canonical spelling (`"5"`).
 ///
 /// # Errors
 ///
-/// [`ApprovalsError::UnsupportedKey`] for a key that isn't an integer.
+/// [`ApprovalsError::UnsupportedKey`] for a key that isn't a canonical integer: `"05"`, `"+5"`,
+/// `"5 "` and a UUID are refused, so one row never answers to many keys.
 pub fn key_of(reference: &ModelRef) -> Result<i64, ApprovalsError> {
-    match &reference.id {
-        RefKey::Int(id) => Ok(*id),
-        RefKey::String(id) => id
-            .trim_end()
-            .parse::<i64>()
-            .map_err(|_| ApprovalsError::UnsupportedKey(reference.clone())),
-    }
+    reference
+        .int_key()
+        .ok_or_else(|| ApprovalsError::UnsupportedKey(reference.clone()))
 }
 
-/// `id` as the text every identity check compares: a numeric string in its integer form (`"05"`,
-/// `"+5"` and `"5 "` are all `"5"`, as [`key_of`] reads them), anything else as it is. Comparing raw
-/// text instead would let one actor pass as another to the guards while the database sees the same
-/// key.
+/// `id` as the text every identity check compares: a canonical integer string (`"5"`) in its
+/// integer form, anything else as it is (`"05"` stays `"05"`, which [`key_of`] refuses).
 #[must_use]
 pub fn canonical(id: &RefKey) -> String {
-    match id {
-        RefKey::Int(id) => id.to_string(),
-        RefKey::String(text) => text
-            .trim_end()
-            .parse::<i64>()
-            .map_or_else(|_| text.clone(), |id| id.to_string()),
-    }
+    id.as_int().map_or_else(|| id.to_string(), |id| id.to_string())
 }
 
 /// Whether `left` and `right` are the same key (see [`canonical`]).

@@ -58,5 +58,11 @@ pub use provider::ApprovalsServiceProvider;
 pub use support::contracts::{DecisionGate, ResolvesDelegationScope, ResolvesExcludedApprovers};
 pub use traits::{GivesApprovals, HasApprovals, RequiresApproval};
 
+// Hosts pass their models as `ModelRef`s, implement the contracts (`async_trait`) and read the
+// enums' labels (`Helpers`) without adding the toolkit or the enums crate themselves.
+pub use enums_for_rust_laravel::Helpers;
+pub use package_toolkit_for_rust_laravel::async_trait;
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+
 /// The translation namespace: `approvals::confirmations.refused.used`.
 pub const NAMESPACE: &str = "approvals";

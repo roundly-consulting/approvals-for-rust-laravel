@@ -1,4 +1,4 @@
-//! Fixes from the dual review: canonical keys, committed writes, far expiries, overflowing sums,
+//! Fixes from the dual review: canonical keys (others refused), committed writes, far expiries, overflowing sums,
 //! the redacted payload hash and the chunked confirmation sweep.
 
 mod common;
@@ -23,7 +23,7 @@ fn padded(reference: &ModelRef, text: &str) -> ModelRef {
 }
 
 #[laravel::test(app = common::create)]
-async fn a_non_canonical_key_is_still_the_excluded_actor(_app: Application) -> laravel::Result<()> {
+async fn a_non_canonical_key_is_refused_not_read_as_the_actor(_app: Application) -> laravel::Result<()> {
     let requester = user("requester").await?;
     let release = post().await?;
     let api = approvals().await?;
@@ -33,35 +33,48 @@ async fn a_non_canonical_key_is_still_the_excluded_actor(_app: Application) -> l
         format!("0{}", requester.id),
         format!("+{}", requester.id),
         format!("{} ", requester.id),
+        format!(" {}", requester.id),
     ] {
         let error = api
             .approve(Approve::new(r(&release), padded(&r(&requester), &text)))
             .await
-            .expect_err("excluded");
-        assert!(matches!(error, ApprovalsError::ExcludedActor(_)), "{text:?}: {error}");
+            .expect_err("refused");
+        assert!(matches!(error, ApprovalsError::UnsupportedKey(_)), "{text:?}: {error}");
     }
+    // The canonical string is the actor itself, and still excluded.
+    let error = api
+        .approve(Approve::new(
+            r(&release),
+            padded(&r(&requester), &requester.id.to_string()),
+        ))
+        .await
+        .expect_err("excluded");
+    assert!(matches!(error, ApprovalsError::ExcludedActor(_)), "{error}");
     assert_eq!(Approval::query().count().await?, 0);
     Ok(())
 }
 
 #[laravel::test(app = common::create)]
-async fn a_non_canonical_key_names_an_approver_once(_app: Application) -> laravel::Result<()> {
+async fn a_non_canonical_approver_key_is_refused(_app: Application) -> laravel::Result<()> {
     let (ada, bob) = (user("ada").await?, user("bob").await?);
     let release = post().await?;
     let api = approvals().await?;
-    let round = api
+    let error = api
         .open_request(OpenRequest::new(r(&release)).from([r(&ada), padded(&r(&ada), &format!("0{}", ada.id)), r(&bob)]))
+        .await
+        .expect_err("refused");
+    assert!(matches!(error, ApprovalsError::UnsupportedKey(_)), "{error}");
+
+    // The canonical string names the same approver once.
+    let round = api
+        .open_request(OpenRequest::new(r(&release)).from([r(&ada), padded(&r(&ada), &ada.id.to_string()), r(&bob)]))
         .await?;
     assert_eq!(round.named_approvers().len(), 2);
-
-    // A named approver acting under a padded key is still that approver.
     let approval = api
-        .approve(Approve::new(r(&release), padded(&r(&ada), &format!("{} ", ada.id))))
+        .approve(Approve::new(r(&release), padded(&r(&ada), &ada.id.to_string())))
         .await?;
     assert_eq!(approval.actor_id, ada.id);
-    let pinned = api
-        .approve(Approve::new(r(&release), padded(&r(&bob), &format!("0{}", bob.id))).within(&round))
-        .await?;
+    let pinned = api.approve(Approve::new(r(&release), r(&bob)).within(&round)).await?;
     assert_eq!(pinned.actor_id, bob.id);
     assert_eq!(api.status(&r(&release)).await?, ApprovalStatus::Approved);
     Ok(())

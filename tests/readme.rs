@@ -3,13 +3,12 @@
 mod common;
 
 use approvals_for_rust_laravel::{
-    ApprovalStatus, ApprovalsError, ApprovalsServiceProvider, Approve, GivesApprovals, HasApprovals, OpenRequest,
-    RequiresApproval, approvals,
+    ApprovalStatus, ApprovalsError, ApprovalsServiceProvider, Approve, GivesApprovals, HasApprovals, ModelRef,
+    OpenRequest, RequiresApproval, approvals,
 };
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 #[model(table = "users", morph = "readme_user")]
 struct User {
@@ -71,4 +70,20 @@ async fn the_readme_example_works(_app: Application) -> laravel::Result<()> {
     assert_eq!(invoice.current_approval_status().await?, ApprovalStatus::Approved);
     assert!(invoice.is_approved().await?);
     Ok(())
+}
+
+#[tokio::test]
+async fn outside_an_application_the_api_is_an_error_not_a_panic() {
+    use approvals_for_rust_laravel::{ApprovalsApi, ApprovalsManager};
+
+    assert!(approvals().await.is_err());
+    let error = ApprovalsManager
+        .status(&ModelRef::new("invoice", 1))
+        .await
+        .err()
+        .unwrap_or_else(|| panic!("read a status"));
+    assert!(
+        error.to_string().contains("needs a running Laravel Rust application"),
+        "{error}"
+    );
 }

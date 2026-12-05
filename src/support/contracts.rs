@@ -56,17 +56,21 @@ pub(crate) async fn gate_allows(actor: &ModelRef, approvable: &ModelRef) -> Resu
     if !config.authorization.0 {
         return Ok(true);
     }
-    let gate: Arc<dyn DecisionGate> = Arc::from(laravel::resolve::<dyn DecisionGate>().await.map_err(|_| {
-        ApprovalsError::InvalidConfiguration(
-            "[APPROVALS_AUTHORIZATION] is on, but no DecisionGate is bound in the container.".to_owned(),
-        )
-    })?);
+    let gate: Arc<dyn DecisionGate> = Arc::from(
+        package_toolkit_for_rust_laravel::app::resolve::<dyn DecisionGate>()
+            .await
+            .map_err(|_| {
+                ApprovalsError::InvalidConfiguration(
+                    "[APPROVALS_AUTHORIZATION] is on, but no DecisionGate is bound in the container.".to_owned(),
+                )
+            })?,
+    );
     Ok(gate.allows(&config.authorization_ability.0, actor, approvable).await?)
 }
 
 /// The bound exclusion resolver, if any.
 pub(crate) async fn exclusion_resolver() -> Option<Arc<dyn ResolvesExcludedApprovers>> {
-    laravel::resolve::<dyn ResolvesExcludedApprovers>()
+    package_toolkit_for_rust_laravel::app::resolve::<dyn ResolvesExcludedApprovers>()
         .await
         .ok()
         .map(Arc::from)
@@ -74,7 +78,7 @@ pub(crate) async fn exclusion_resolver() -> Option<Arc<dyn ResolvesExcludedAppro
 
 /// The bound delegation scope resolver, if any.
 pub(crate) async fn scope_resolver() -> Option<Arc<dyn ResolvesDelegationScope>> {
-    laravel::resolve::<dyn ResolvesDelegationScope>()
+    package_toolkit_for_rust_laravel::app::resolve::<dyn ResolvesDelegationScope>()
         .await
         .ok()
         .map(Arc::from)

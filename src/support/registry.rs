@@ -127,7 +127,7 @@ fn exists<M: GivesApprovals>(id: i64) -> Boxed<bool> {
 
 /// The running application's registry (an empty one when the provider didn't run).
 pub(crate) async fn host_models() -> Arc<HostModels> {
-    match laravel::resolve::<HostModels>().await {
+    match package_toolkit_for_rust_laravel::app::resolve::<HostModels>().await {
         Ok(models) => Arc::from(models),
         Err(_) => Arc::new(HostModels::default()),
     }

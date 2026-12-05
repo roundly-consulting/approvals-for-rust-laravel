@@ -6,6 +6,16 @@ All notable changes to `approvals-for-rust-laravel` are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- `approvals()` and `ApprovalsManager` return an error instead of panicking outside a running
+  application.
+- Host keys are read only in their canonical spelling: the string `"5"` is the integer `5`, and
+  `"05"`, `"+5"` or `"5 "` are refused (`UnsupportedKey`) instead of being read as `5`.
+- `ModelRef`, `RefKey`, `async_trait` and the enums' `Helpers` are re-exported at the crate root;
+  the README installs with a plain `cargo add` line.
+- CI runs the doctests.
+
 ### Added
 
 - The port of `approvals-for-laravel` 2.4: standalone approve, reject, ask, cancel and toggle;
@@ -18,8 +28,8 @@ All notable changes to `approvals-for-rust-laravel` are documented in this file.
 
 ### Fixed
 
-- A numeric string key (`"05"`, `"+5"`, `"5 "`) no longer slips past the exclusion guard or names
-  one approver twice: identity checks compare keys in their integer form.
+- A string key can no longer slip past the exclusion guard or name one approver twice: identity
+  checks compare keys in their integer form, and non-canonical spellings are refused.
 - A decision whose host listener fails after the commit resolves its round and fires its events
   (the listener error is reported); repeating a recorded decision resolves a round left pending.
 - An expiry or lifetime too long for a timestamp saturates instead of expiring at once.
