@@ -6,7 +6,7 @@ pub(crate) mod contracts;
 pub(crate) mod delegations;
 pub(crate) mod exclusions;
 pub(crate) mod fingerprint;
-pub(crate) mod keys;
+pub mod keys;
 pub(crate) mod registry;
 pub mod rules;
 pub(crate) mod scope;
