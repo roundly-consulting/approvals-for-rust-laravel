@@ -1,6 +1,9 @@
 //! The smaller surface: factories, model helpers, enums, settings, keys, and the fake's reads and
 //! failure messages.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};

@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::error::ApprovalsError;
-use crate::support::keys::{self, key_of, reference};
+use crate::support::keys::{self, HostKey, key_of, reference};
 use crate::support::time;
 
 /// An approver (the delegator) handing its approval authority to a delegate for a window,
@@ -17,11 +17,11 @@ pub struct ApprovalDelegation {
     /// The delegator's morph type.
     pub delegator_type: String,
     /// The delegator's key.
-    pub delegator_id: i64,
+    pub delegator_id: HostKey,
     /// The delegate's morph type.
     pub delegate_type: String,
     /// The delegate's key.
-    pub delegate_id: i64,
+    pub delegate_id: HostKey,
     /// When it starts (at once when `None`).
     pub starts_at: Option<Timestamp>,
     /// When it ends (never when `None`).
@@ -37,7 +37,7 @@ pub struct ApprovalDelegation {
     /// The context's morph type (everywhere when `None`).
     pub scope_type: Option<String>,
     /// The context's key.
-    pub scope_id: Option<i64>,
+    pub scope_id: Option<HostKey>,
 }
 
 fn none() -> Condition {
@@ -192,9 +192,9 @@ impl ApprovalDelegationFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<ApprovalDelegation> {
         create!(ApprovalDelegation {
             delegator_type: "user",
-            delegator_id: fake.number(1_i64..=1_000_000),
+            delegator_id: keys::random(fake),
             delegate_type: "user",
-            delegate_id: fake.number(1_i64..=1_000_000),
+            delegate_id: keys::random(fake),
         })
     }
 }

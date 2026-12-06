@@ -35,7 +35,12 @@ cargo add approvals-for-rust-laravel
 
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
 docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql`
-or `database-sqlite`) completes the build.
+or `database-sqlite`) completes the build. Hosts keyed by UUID or ULID (`APPROVALS_KEY_TYPE`) enable one
+feature in `Cargo.toml`:
+
+```toml
+approvals-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"
+```
 
 ## Usage
 

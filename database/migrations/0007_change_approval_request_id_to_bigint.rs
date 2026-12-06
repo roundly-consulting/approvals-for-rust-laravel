@@ -1,6 +1,7 @@
 //! The PHP twin's fix for a PostgreSQL `uuid` `approval_request_id` written by uuid-keyed
-//! installs. The Rust twin only creates integer keys (`APPROVALS_KEY_TYPE=bigint`), so there is
-//! nothing to change: the file keeps the migration order identical to the PHP twin's.
+//! installs. The Rust twin creates that column as an integer in every build (the `uuid-keys` /
+//! `ulid-keys` features retype only the host morph columns), so there is nothing to change: the
+//! file keeps the migration order identical to the PHP twin's.
 
 use laravel::db::AnyTransaction;
 

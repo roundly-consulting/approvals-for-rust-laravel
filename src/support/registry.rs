@@ -10,13 +10,13 @@ use package_toolkit_for_rust_laravel::database;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::error::ApprovalsError;
-use crate::support::keys::key_of;
+use crate::support::keys::{HostKey, key_of};
 use crate::traits::{GivesApprovals, HasApprovals};
 
 type Boxed<T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send>>;
-type WeightFn = fn(i64, Option<ModelRef>) -> Boxed<Option<i64>>;
-type FingerprintFn = fn(i64) -> Boxed<Option<String>>;
-type ExistsFn = fn(i64) -> Boxed<bool>;
+type WeightFn = fn(HostKey, Option<ModelRef>) -> Boxed<Option<i64>>;
+type FingerprintFn = fn(HostKey) -> Boxed<Option<String>>;
+type ExistsFn = fn(HostKey) -> Boxed<bool>;
 
 #[derive(Clone, Copy, Default)]
 struct Entry {
@@ -95,8 +95,8 @@ impl HostModels {
     }
 }
 
-async fn load<M: laravel::model::Model<Key = i64>>(
-    id: i64,
+async fn load<M: laravel::model::Model<Key = HostKey>>(
+    id: HostKey,
     deleted_at: Option<&'static str>,
 ) -> laravel::Result<Option<M>> {
     let query = database::query::<M>();
@@ -107,21 +107,21 @@ async fn load<M: laravel::model::Model<Key = i64>>(
     query.find(id).await
 }
 
-fn weight_of<M: GivesApprovals>(id: i64, approvable: Option<ModelRef>) -> Boxed<Option<i64>> {
+fn weight_of<M: GivesApprovals>(id: HostKey, approvable: Option<ModelRef>) -> Boxed<Option<i64>> {
     Box::pin(async move {
         let model = load::<M>(id, <M as GivesApprovals>::DELETED_AT).await?;
         Ok(model.map(|model| model.approval_weight(approvable.as_ref())))
     })
 }
 
-fn fingerprint_of<M: HasApprovals>(id: i64) -> Boxed<Option<String>> {
+fn fingerprint_of<M: HasApprovals>(id: HostKey) -> Boxed<Option<String>> {
     Box::pin(async move {
         let model = load::<M>(id, None).await?;
         Ok(model.and_then(|model| model.approval_fingerprint()))
     })
 }
 
-fn exists<M: GivesApprovals>(id: i64) -> Boxed<bool> {
+fn exists<M: GivesApprovals>(id: HostKey) -> Boxed<bool> {
     Box::pin(async move { Ok(load::<M>(id, <M as GivesApprovals>::DELETED_AT).await?.is_some()) })
 }
 

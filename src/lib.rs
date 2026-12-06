@@ -56,6 +56,7 @@ pub use manager::ApprovalsManager;
 pub use models::{Approval, ApprovalConfirmation, ApprovalDelegation, ApprovalRequest, ApprovalRequestStage};
 pub use provider::ApprovalsServiceProvider;
 pub use support::contracts::{DecisionGate, ResolvesDelegationScope, ResolvesExcludedApprovers};
+pub use support::keys::{HostKey, host_key_type};
 pub use traits::{GivesApprovals, HasApprovals, RequiresApproval};
 
 // Hosts pass their models as `ModelRef`s, implement the contracts (`async_trait`) and read the

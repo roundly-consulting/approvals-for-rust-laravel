@@ -5,7 +5,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::enums::ApprovalStatus;
 use crate::error::ApprovalsError;
-use crate::support::keys::{key_of, reference};
+use crate::support::keys::{self, HostKey, key_of, reference};
 use crate::support::{scope, time};
 
 /// One decision (`approvals`): who decided (the actor), on what (the approvable), in which slot
@@ -20,11 +20,11 @@ pub struct Approval {
     /// The actor's morph type: whose authority the decision counts as.
     pub actor_type: String,
     /// The actor's key.
-    pub actor_id: i64,
+    pub actor_id: HostKey,
     /// The approvable's morph type.
     pub approvable_type: String,
     /// The approvable's key.
-    pub approvable_id: i64,
+    pub approvable_id: HostKey,
     /// Its status.
     #[default]
     pub status: ApprovalStatus,
@@ -52,7 +52,7 @@ pub struct Approval {
     /// Who physically decided (a delegate), when not the actor: morph type.
     pub decided_by_type: Option<String>,
     /// Who physically decided: key.
-    pub decided_by_id: Option<i64>,
+    pub decided_by_id: Option<HostKey>,
     /// The weight it carries towards a quorum/weighted threshold.
     #[default]
     pub weight: i64,
@@ -311,9 +311,9 @@ impl ApprovalFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Approval> {
         create!(Approval {
             actor_type: "user",
-            actor_id: fake.number(1_i64..=1_000_000),
+            actor_id: keys::random(fake),
             approvable_type: "post",
-            approvable_id: fake.number(1_i64..=1_000_000),
+            approvable_id: keys::random(fake),
             status: ApprovalStatus::Approved,
             decided_at: Some(time::now()),
             weight: 1,

@@ -7,7 +7,7 @@ use subtle::ConstantTimeEq;
 use crate::enums::ConfirmationStatus;
 use crate::error::ApprovalsError;
 use crate::events::ApprovalConfirmationExpired;
-use crate::support::keys::{self, key_of, reference};
+use crate::support::keys::{self, HostKey, key_of, reference};
 use crate::support::time;
 
 /// The stored payload hash of a confirmation. Its `Debug` is redacted, so the model, the
@@ -71,11 +71,11 @@ pub struct ApprovalConfirmation {
     /// The subject's morph type.
     pub subject_type: String,
     /// The subject's key.
-    pub subject_id: i64,
+    pub subject_id: HostKey,
     /// The person's morph type.
     pub person_type: String,
     /// The person's key.
-    pub person_id: i64,
+    pub person_id: HostKey,
     /// The hash of the exact action.
     #[serde(skip)]
     pub payload_hash: PayloadHash,
@@ -265,9 +265,9 @@ impl ApprovalConfirmationFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<ApprovalConfirmation> {
         create!(ApprovalConfirmation {
             subject_type: "post",
-            subject_id: fake.number(1_i64..=1_000_000),
+            subject_id: keys::random(fake),
             person_type: "user",
-            person_id: fake.number(1_i64..=1_000_000),
+            person_id: keys::random(fake),
             payload_hash: PayloadHash::from(fake.alphanumeric(64)),
             status: ConfirmationStatus::Pending,
             expires_at: Some(time::plus_seconds(time::now(), 900)),

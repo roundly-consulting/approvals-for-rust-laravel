@@ -12,7 +12,7 @@ use crate::events::{
     StatusSubject,
 };
 use crate::models::{Approval, ApprovalRequestStage};
-use crate::support::keys::{self, key_of, reference};
+use crate::support::keys::{self, HostKey, key_of, reference};
 use crate::support::{rules, time};
 
 /// A multi-approver round on a subject (`approval_requests`): its rule, the approvers it names
@@ -25,7 +25,7 @@ pub struct ApprovalRequest {
     /// The subject's morph type.
     pub subject_type: Option<String>,
     /// The subject's key.
-    pub subject_id: Option<i64>,
+    pub subject_id: Option<HostKey>,
     /// How a flat round resolves (a staged round's stages carry their own).
     pub rule: ApprovalRule,
     /// The quorum/weighted threshold.
@@ -571,7 +571,7 @@ impl ApprovalRequestFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<ApprovalRequest> {
         create!(ApprovalRequest {
             subject_type: Some("post".to_owned()),
-            subject_id: Some(fake.number(1_i64..=1_000_000)),
+            subject_id: Some(keys::random(fake)),
             rule: ApprovalRule::Unanimous,
             required_approvers: Some(1),
             status: ApprovalStatus::Pending,

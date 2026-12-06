@@ -22,7 +22,10 @@ pub struct ApprovalsConfig {
     #[env("APPROVALS_RUN_MIGRATIONS", default = true)]
     pub run_migrations: bool,
 
-    /// The key type of the morph columns (`APPROVALS_KEY_TYPE`): only `bigint` is supported.
+    /// The key type of the host morph columns (`APPROVALS_KEY_TYPE`): `bigint`, `uuid` or `ulid`
+    /// (case-insensitive; blank is `bigint`). It must be the type this build stores
+    /// ([`host_key_type`](crate::host_key_type)): `uuid` and `ulid` need the `uuid-keys` /
+    /// `ulid-keys` feature.
     #[env("APPROVALS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
@@ -63,15 +66,28 @@ impl ApprovalsConfig {
         laravel::config().section::<Self>().clone()
     }
 
-    /// Only `bigint` keys are supported: the morph id columns are integers.
+    /// The key type must be one PHP accepts (`bigint`, `uuid`, `ulid`, case-insensitive; blank
+    /// is `bigint`) and the one this build stores: the morph id columns' type is fixed at compile
+    /// time.
     ///
     /// # Errors
     ///
     /// A message naming the setting otherwise.
     pub fn validate(&self) -> Result<(), String> {
-        if self.key_type.trim() != "bigint" {
+        let key_type = match self.key_type.trim().to_ascii_lowercase() {
+            blank if blank.is_empty() => "bigint".to_owned(),
+            key_type => key_type,
+        };
+        if !matches!(key_type.as_str(), "bigint" | "uuid" | "ulid") {
             return Err(format!(
-                "[APPROVALS_KEY_TYPE] must be \"bigint\": uuid and ulid keys are not supported by the Rust twin yet, [{}] given.",
+                "[APPROVALS_KEY_TYPE] must be one of [bigint, uuid, ulid] (case-insensitive), [{}] given.",
+                self.key_type
+            ));
+        }
+        let stored = crate::support::keys::host_key_type();
+        if key_type != stored {
+            return Err(format!(
+                "[APPROVALS_KEY_TYPE] must be \"{stored}\", the key type this build stores (enable the `uuid-keys` or `ulid-keys` feature for another), [{}] given.",
                 self.key_type
             ));
         }

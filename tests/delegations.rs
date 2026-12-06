@@ -1,5 +1,8 @@
 //! Delegations: decisions on behalf of a delegator, time windows, revocation and scopes.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use approvals_for_rust_laravel::events::{ApprovalDelegated, ApprovalDelegationRevoked};

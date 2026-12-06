@@ -1,5 +1,8 @@
 //! Boot checks, the console commands, and what leaves the process.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use approvals_for_rust_laravel::{
@@ -44,6 +47,28 @@ async fn an_unsupported_key_type_stops_the_boot() {
         .err()
         .map_or_default(|error| error.to_string());
     assert!(error.contains("APPROVALS_KEY_TYPE"), "{error}");
+    assert!(error.contains("uuid-keys"), "the error names the feature: {error}");
+}
+
+#[laravel::test]
+async fn the_key_type_takes_the_php_spellings() {
+    // Case-insensitive and trimmed; blank is bigint (the PHP twin's `KeyType::fromConfig`).
+    for spelling in [" BigInt ", ""] {
+        common::configure()
+            .with_env("APPROVALS_KEY_TYPE", spelling)
+            .create()
+            .boot()
+            .await
+            .unwrap_or_else(|error| panic!("{spelling:?}: {error}"));
+    }
+    let error = common::configure()
+        .with_env("APPROVALS_KEY_TYPE", "integer")
+        .create()
+        .boot()
+        .await
+        .err()
+        .map_or_default(|error| error.to_string());
+    assert!(error.contains("one of [bigint, uuid, ulid]"), "{error}");
 }
 
 #[laravel::test]

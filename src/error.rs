@@ -337,10 +337,11 @@ pub enum ApprovalsError {
         name: Option<String>,
     },
 
-    /// A host model reference whose key isn't an integer: the Rust twin stores integer keys only
-    /// (`APPROVALS_KEY_TYPE=bigint`). The PHP twin's `unsaved*` refusals have no Rust form (a
+    /// A host model reference whose key isn't one the morph columns hold: an integer
+    /// (`APPROVALS_KEY_TYPE=bigint`), a UUID or a ULID with the `uuid-keys` / `ulid-keys` feature,
+    /// each in its canonical spelling (`"05"` is refused, `"5"` names row 5). The PHP twin's `unsaved*` refusals have no Rust form (a
     /// reference always names a saved row), so this is the one reference refusal.
-    #[error("Only integer model keys are supported, [{}] given.", who(.0))]
+    #[error("Only {} model keys are supported, [{}] given.", crate::support::keys::described(), who(.0))]
     #[status(422)]
     UnsupportedKey(ModelRef),
 

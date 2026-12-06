@@ -25,6 +25,10 @@ All notable changes to `approvals-for-rust-laravel` are documented in this file.
   `ApprovalRoundOpened`; the `approvals:expire` and `approvals:expire-confirmations` commands; and
   a recording `ApprovalsFake`. Same tables, rules and messages as the PHP twin.
 - `models::PayloadHash`, the confirmation's payload hash with a redacted `Debug`.
+- UUID and ULID host keys (`APPROVALS_KEY_TYPE=uuid|ulid`, as in PHP) with the `uuid-keys` /
+  `ulid-keys` feature; `HostKey` and `host_key_type()` name the build's type. `APPROVALS_KEY_TYPE`
+  takes PHP's spellings (case-insensitive, blank = `bigint`). CI runs the string-key builds on
+  SQLite and PostgreSQL.
 
 ### Fixed
 

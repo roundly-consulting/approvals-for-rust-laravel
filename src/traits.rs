@@ -11,15 +11,16 @@ use crate::enums::{ApprovalRule, ApprovalStatus};
 use crate::error::ApprovalsError;
 use crate::helper::api;
 use crate::models::{Approval, ApprovalDelegation, ApprovalRequest, ApprovalRequestStage};
+use crate::support::keys::HostKey;
 
-fn reference<M: Model<Key = i64>>(model: &M) -> ModelRef {
+fn reference<M: Model<Key = HostKey>>(model: &M) -> ModelRef {
     ModelRef::new(M::META.morph, *M::META.key.get(model))
 }
 
 /// A host model that decides on approvables (a user, a team member). Register it with
 /// [`ApprovalsServiceProvider::approver`](crate::ApprovalsServiceProvider::approver) so its
 /// weight and existence can be read back from a stored `{type, id}`.
-pub trait GivesApprovals: Model<Key = i64> + Send + Sync + 'static {
+pub trait GivesApprovals: Model<Key = HostKey> + Send + Sync + 'static {
     /// The soft-delete column, when the model emulates soft deletes: a trashed approver no
     /// longer exists for the threshold re-check.
     const DELETED_AT: Option<&'static str> = None;
@@ -128,7 +129,7 @@ pub trait GivesApprovals: Model<Key = i64> + Send + Sync + 'static {
 /// A host model decisions are made on. Register it with
 /// [`ApprovalsServiceProvider::approvable`](crate::ApprovalsServiceProvider::approvable) so its
 /// fingerprint can be read back from a stored `{type, id}`.
-pub trait HasApprovals: Model<Key = i64> + Send + Sync + 'static {
+pub trait HasApprovals: Model<Key = HostKey> + Send + Sync + 'static {
     /// A version of the model (a number, or a digest of what approvers judge, at most 255
     /// characters): a round opened on one version takes no decision on another, as
     /// `APPROVALS_FINGERPRINT_ON_CHANGE` says. `None` (the default) opts out.
