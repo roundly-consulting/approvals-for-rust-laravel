@@ -216,6 +216,32 @@ impl ApprovalRequest {
         if self.status.is_final() {
             return Ok(());
         }
+        // Under the round's row lock, which every decision write takes too: the tally and the
+        // close (or a stage's settle) see no decision written or withdrawn in between.
+        let id = self.id;
+        let resolved = crate::actions::shared::transaction(async || {
+            let Some(mut locked) = ApprovalRequest::query()
+                .filter(ApprovalRequest::id.eq(id))
+                .lock_for_update()
+                .first()
+                .await?
+            else {
+                return Ok(None);
+            };
+            locked.resolve_locked().await?;
+            Ok(Some(locked))
+        })
+        .await?;
+        if let Some(resolved) = resolved {
+            *self = resolved;
+        }
+        Ok(())
+    }
+
+    async fn resolve_locked(&mut self) -> Result<(), ApprovalsError> {
+        if self.status.is_final() {
+            return Ok(());
+        }
         if self.is_overdue() {
             self.finalize(ApprovalStatus::Expired).await?;
             return Ok(());

@@ -40,3 +40,7 @@ All notable changes to `approvals-for-rust-laravel` are documented in this file.
 - Huge `requiring(..)` counts and approver weights no longer overflow.
 - `Debug` on a confirmation, its events and `RequestConfirmation` no longer prints the payload hash.
 - The confirmation sweep reads overdue rows in pages of 200.
+- A decision never lands in a stage that settled while it was being written: the write re-checks
+  its stage under the round lock and the decision is worked out again for the stage open now;
+  `resolve()` tallies and closes under the same lock, so a decision written or withdrawn meanwhile
+  is never missed.

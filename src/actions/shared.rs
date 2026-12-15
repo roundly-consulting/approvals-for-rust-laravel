@@ -465,6 +465,28 @@ pub(crate) async fn ensure_round_still_open(request: Option<&ApprovalRequest>) -
     Ok(())
 }
 
+/// Refuses a write to a stage that settled after the target was resolved (inside the write, after
+/// the round lock, which a resolution takes too): the decision would count in a stage that takes
+/// no more. The deciding actions work the target out again on [`ApprovalsError::StageNotOpen`].
+pub(crate) async fn ensure_stage_still_open(target: &DecisionTarget) -> Result<(), ApprovalsError> {
+    let Some(stage) = &target.stage else {
+        return Ok(());
+    };
+    let stored = ApprovalRequestStage::query()
+        .find(stage.id)
+        .await?
+        .unwrap_or_else(|| stage.clone());
+    if stored.status != ApprovalStatus::Pending {
+        return Err(ApprovalsError::StageNotOpen {
+            request: stored.approval_request_id,
+            position: stored.position,
+            name: stored.name.clone(),
+            status: stored.status,
+        });
+    }
+    Ok(())
+}
+
 /// Refuses an actor the round (or stage) no longer names: its approvers may have been replaced
 /// since the target was resolved.
 pub(crate) async fn ensure_still_named(target: &DecisionTarget) -> Result<(), ApprovalsError> {
@@ -510,6 +532,7 @@ pub(crate) async fn write_decision(
     fields: &DecisionFields,
 ) -> Result<RecordedDecision, ApprovalsError> {
     ensure_round_still_open(target.request.as_ref()).await?;
+    ensure_stage_still_open(target).await?;
     ensure_still_named(target).await?;
     let fingerprint = ensure_subject_unchanged(models, target).await?;
     let live = live_in(target).await?;

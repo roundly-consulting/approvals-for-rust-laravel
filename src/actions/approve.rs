@@ -35,7 +35,7 @@ impl Approve {
             weight: input.weight,
         };
         let models = host_models().await;
-        let attempt = async {
+        let attempt = async || {
             let target = shared::decision_target(&models, &input.actor, &input.approvable, input.request, true).await?;
             shared::guard_subject_version(&models, &target).await?;
             shared::lapse_overdue_decision(&target).await?;
@@ -45,7 +45,16 @@ impl Approve {
             .await?;
             Ok::<_, ApprovalsError>((target, recorded))
         };
-        let (target, recorded) = match attempt.await {
+        // A stage that settled between choosing it and writing (a concurrent decision resolved
+        // it) refuses the write; the decision is worked out again, for the stage open now.
+        let mut tries = 1;
+        let outcome = loop {
+            match attempt().await {
+                Err(ApprovalsError::StageNotOpen { .. }) if tries < 3 => tries += 1,
+                outcome => break outcome,
+            }
+        };
+        let (target, recorded) = match outcome {
             Ok(done) => done,
             Err(closed @ ApprovalsError::ClosedRequest { .. }) => {
                 return shared::held_in_closed_round(closed, &input.actor, &input.approvable, ApprovalStatus::Approved)
