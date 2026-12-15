@@ -140,8 +140,8 @@ impl ApprovalsFake {
         self.recorded_of(operation)
             .iter()
             .filter(|recorded| {
-                recorded.context.subject.as_ref() == Some(subject)
-                    && actor.is_none_or(|actor| recorded.context.actor.as_ref() == Some(actor))
+                names(recorded.context.subject.as_ref(), subject)
+                    && actor.is_none_or(|actor| names(recorded.context.actor.as_ref(), actor))
             })
             .count()
     }
@@ -288,7 +288,7 @@ impl ApprovalsFake {
     #[track_caller]
     pub fn assert_opened(&self, subject: &ModelRef, workflow: Option<&str>) {
         let matched = self.recorded_of(ApprovalOperation::Open).iter().any(|recorded| {
-            recorded.context.subject.as_ref() == Some(subject)
+            names(recorded.context.subject.as_ref(), subject)
                 && workflow.is_none_or(|workflow| recorded.context.workflow.as_deref() == Some(workflow))
         });
         assert!(
@@ -370,8 +370,8 @@ impl ApprovalsFake {
     #[track_caller]
     pub fn assert_delegated(&self, delegator: &ModelRef, to: Option<&ModelRef>) {
         let matched = self.recorded_of(ApprovalOperation::Delegate).iter().any(|recorded| {
-            recorded.context.actor.as_ref() == Some(delegator)
-                && to.is_none_or(|to| recorded.context.delegate.as_ref() == Some(to))
+            names(recorded.context.actor.as_ref(), delegator)
+                && to.is_none_or(|to| names(recorded.context.delegate.as_ref(), to))
         });
         assert!(
             matched,
@@ -387,9 +387,9 @@ impl ApprovalsFake {
     #[track_caller]
     pub fn assert_delegated_within(&self, delegator: &ModelRef, scope: &ModelRef, to: Option<&ModelRef>) {
         let matched = self.recorded_of(ApprovalOperation::Delegate).iter().any(|recorded| {
-            recorded.context.actor.as_ref() == Some(delegator)
-                && recorded.context.scope.as_ref() == Some(scope)
-                && to.is_none_or(|to| recorded.context.delegate.as_ref() == Some(to))
+            names(recorded.context.actor.as_ref(), delegator)
+                && names(recorded.context.scope.as_ref(), scope)
+                && to.is_none_or(|to| names(recorded.context.delegate.as_ref(), to))
         });
         assert!(
             matched,
@@ -418,8 +418,8 @@ impl ApprovalsFake {
     #[track_caller]
     pub fn assert_revoked(&self, delegator: &ModelRef, delegate: Option<&ModelRef>) {
         let matched = self.recorded_of(ApprovalOperation::Revoke).iter().any(|recorded| {
-            recorded.context.actor.as_ref() == Some(delegator)
-                && delegate.is_none_or(|delegate| recorded.context.delegate.as_ref() == Some(delegate))
+            names(recorded.context.actor.as_ref(), delegator)
+                && delegate.is_none_or(|delegate| names(recorded.context.delegate.as_ref(), delegate))
         });
         assert!(
             matched,
@@ -499,7 +499,7 @@ impl ApprovalsFake {
     #[track_caller]
     pub fn assert_closed(&self, subject: &ModelRef, outcome: Option<ApprovalStatus>) {
         let matched = self.recorded_of(ApprovalOperation::Close).iter().any(|recorded| {
-            recorded.context.subject.as_ref() == Some(subject)
+            names(recorded.context.subject.as_ref(), subject)
                 && outcome.is_none_or(|outcome| recorded.context.outcome == Some(outcome))
         });
         assert!(
@@ -535,7 +535,7 @@ impl ApprovalsFake {
     #[track_caller]
     pub fn assert_approvers_replaced(&self, subject: &ModelRef, stage: Option<&str>) {
         let matched = self.recorded_of(ApprovalOperation::Replace).iter().any(|recorded| {
-            recorded.context.subject.as_ref() == Some(subject)
+            names(recorded.context.subject.as_ref(), subject)
                 && stage.is_none_or(|stage| recorded.context.stage.as_deref() == Some(stage))
         });
         assert!(
@@ -573,7 +573,7 @@ impl ApprovalsFake {
         let matched = self
             .recorded_of(ApprovalOperation::Void)
             .iter()
-            .any(|recorded| recorded.context.subject.as_ref() == Some(subject) && recorded.result.count() > 0);
+            .any(|recorded| names(recorded.context.subject.as_ref(), subject) && recorded.result.count() > 0);
         assert!(
             matched,
             "Expected an approval round of the subject to be voided, but none was."
@@ -600,7 +600,7 @@ impl ApprovalsFake {
     #[track_caller]
     pub fn assert_rechecked(&self, subject: &ModelRef, closed_as: Option<ApprovalStatus>) {
         let matched = self.recorded_of(ApprovalOperation::Recheck).iter().any(|recorded| {
-            recorded.context.subject.as_ref() == Some(subject)
+            names(recorded.context.subject.as_ref(), subject)
                 && closed_as.is_none_or(|closed_as| {
                     matches!(&recorded.result, OperationResult::Verdict(Some(verdict)) if verdict.closed_as == Some(closed_as))
                 })
@@ -1092,4 +1092,11 @@ impl ApprovalsApi for ApprovalsFake {
             OperationResult::Count(*value)
         })
     }
+}
+
+/// Whether the recorded reference names `wanted`: the same kind and the same key in any spelling
+/// the real API accepts (`"5"` is `5`, a ULID in either case), as the real API compares them.
+fn names(recorded: Option<&ModelRef>, wanted: &ModelRef) -> bool {
+    recorded
+        .is_some_and(|recorded| recorded.kind == wanted.kind && crate::support::keys::same(&recorded.id, &wanted.id))
 }

@@ -49,3 +49,5 @@ All notable changes to `approvals-for-rust-laravel` are documented in this file.
   time.
 - A toggle re-reads the approval it withdraws under a row lock: one superseded meanwhile (the
   actor rejected) is no longer cancelled, trashed and announced again; the toggle approves instead.
+- `ApprovalsFake` assertions match a model by kind and key as the real API does, so a ULID written
+  lower case matches the upper-case `ModelRef::of`.

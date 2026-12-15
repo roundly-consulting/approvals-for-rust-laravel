@@ -343,3 +343,23 @@ async fn a_key_type_other_than_the_build_stores_stops_the_boot() {
         .await
         .unwrap_or_else(|error| panic!("{error}"));
 }
+
+/// The fake matches a key in either spelling the real API accepts: a ULID written lower case (as
+/// PHP's `HasUlids` stores it) is the upper-case one `ModelRef::of` gives.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = keyed)]
+async fn the_fake_matches_a_ulid_in_either_case(app: Application) -> laravel::Result<()> {
+    use std::sync::Arc;
+    let fake = Arc::new(approvals_for_rust_laravel::ApprovalsFake::default());
+    app.swap_as(fake.clone() as Arc<dyn approvals_for_rust_laravel::ApprovalsApi>);
+    let (lead, shipped) = (reviewer("lead", 1).await?, release(None).await?);
+    approvals()
+        .await?
+        .approve(approvals_for_rust_laravel::Approve::new(
+            ModelRef::new("release", respelled(shipped.id)),
+            ModelRef::new("reviewer", respelled(lead.id)),
+        ))
+        .await?;
+    fake.assert_approved(&refs(&shipped), Some(&refs(&lead)));
+    Ok(())
+}
