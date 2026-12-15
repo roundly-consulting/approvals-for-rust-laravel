@@ -44,3 +44,6 @@ All notable changes to `approvals-for-rust-laravel` are documented in this file.
   its stage under the round lock and the decision is worked out again for the stage open now;
   `resolve()` tallies and closes under the same lock, so a decision written or withdrawn meanwhile
   is never missed.
+- The expiry sweep lapses a decision only while it is still as read (one conditional update): a
+  decision its actor re-decided meanwhile is no longer lapsed, announced and counted a second
+  time.

@@ -37,7 +37,11 @@ async fn expire_decisions(input: &data::Sweep, now: laravel::time::Timestamp) ->
     let mut count = 0;
     for mut approval in query.order_by(Approval::id.asc()).get().await? {
         let from = approval.status;
-        approval.mark_expired().await?;
+        // The row may have changed since the sweep read it (its actor decided again, which
+        // lapses it first): only a decision still as read is lapsed and announced.
+        if !approval.claim_expired(from).await? {
+            continue;
+        }
         ApprovalExpired {
             approval: approval.clone(),
         }

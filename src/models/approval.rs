@@ -252,6 +252,24 @@ impl Approval {
         Ok(())
     }
 
+    /// Lapses it only while it is still `from` and live, with one conditional update: a decision
+    /// a concurrent writer changed or lapsed since it was read is left alone. Whether it did.
+    pub(crate) async fn claim_expired(&mut self, from: ApprovalStatus) -> Result<bool, ApprovalsError> {
+        self.check(ApprovalStatus::Expired)?;
+        let claimed = update!(Approval::query()
+            .filter(Approval::id.eq(self.id))
+            .filter(Approval::kept())
+            .filter(Approval::status.eq(from)) {
+            status: ApprovalStatus::Expired,
+            decided_at: Some(time::now()),
+        })
+        .await?;
+        if claimed == 1 {
+            self.refresh().await?;
+        }
+        Ok(claimed == 1)
+    }
+
     /// Soft-deletes it, freeing its slot.
     ///
     /// # Errors
