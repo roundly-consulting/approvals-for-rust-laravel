@@ -47,3 +47,5 @@ All notable changes to `approvals-for-rust-laravel` are documented in this file.
 - The expiry sweep lapses a decision only while it is still as read (one conditional update): a
   decision its actor re-decided meanwhile is no longer lapsed, announced and counted a second
   time.
+- A toggle re-reads the approval it withdraws under a row lock: one superseded meanwhile (the
+  actor rejected) is no longer cancelled, trashed and announced again; the toggle approves instead.

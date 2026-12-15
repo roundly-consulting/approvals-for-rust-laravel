@@ -128,3 +128,49 @@ async fn the_sweep_skips_a_decision_lapsed_meanwhile(app: Application) -> larave
     assert_eq!(swept, 1, "the sweep lapsed ada's decision only");
     Ok(())
 }
+
+/// Each `ApprovalStatusChanged` of a decision: `(id, from, to)`.
+static CHANGES: std::sync::Mutex<Vec<(i64, ApprovalStatus, ApprovalStatus)>> = std::sync::Mutex::new(Vec::new());
+
+fn create_with_status_log() -> Application {
+    common::configure()
+        .with_events(|events, _| {
+            events.listen(
+                async |event: laravel::event::Event<approvals_for_rust_laravel::events::ApprovalStatusChanged>| {
+                    if let approvals_for_rust_laravel::events::StatusSubject::Approval(approval) = &event.subject {
+                        CHANGES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((
+                            approval.id,
+                            event.from,
+                            event.to,
+                        ));
+                    }
+                    Ok::<(), laravel::Error>(())
+                },
+            );
+        })
+        .create()
+}
+
+/// A toggle racing a rejection by the same actor: the approval leaves `Approved` once, by
+/// whichever wrote first, never once per writer.
+#[laravel::test(app = create_with_status_log)]
+async fn a_toggle_never_withdraws_a_decision_superseded_meanwhile(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (ada, release) = (user("ada").await?, post().await?);
+    let api = approvals().await?;
+    let approved = api.approve(Approve::new(r(&release), r(&ada))).await?;
+    let (toggled, rejected) = tokio::join!(
+        api.toggle(Approve::new(r(&release), r(&ada))),
+        api.reject(approvals_for_rust_laravel::Reject::new(r(&release), r(&ada)))
+    );
+    toggled?;
+    rejected?;
+    let left = CHANGES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .filter(|(id, from, _)| *id == approved.id && *from == ApprovalStatus::Approved)
+        .count();
+    assert_eq!(left, 1, "the approval left Approved once");
+    Ok(())
+}

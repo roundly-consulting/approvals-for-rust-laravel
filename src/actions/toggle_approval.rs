@@ -4,6 +4,7 @@ use crate::data;
 use crate::enums::ApprovalStatus;
 use crate::error::ApprovalsError;
 use crate::events::{ApprovalCancelled, ApprovalToggled, StatusSubject};
+use crate::models::Approval;
 use crate::support::registry::host_models;
 
 /// Toggles the actor's approval: withdraws (and trashes) a live approval, or approves. Returns
@@ -29,12 +30,27 @@ impl ToggleApproval {
         {
             let withdrawn = shared::write_in_slot(async || {
                 shared::ensure_round_still_open(target.request.as_ref()).await?;
-                let mut live = live.clone();
+                // Re-read under a row lock: a decision superseded since it was read (the actor
+                // rejected meanwhile) is no longer this toggle's to withdraw.
+                let Some(mut live) = Approval::query()
+                    .filter(Approval::id.eq(live.id))
+                    .filter(Approval::status.eq(ApprovalStatus::Approved))
+                    .filter(Approval::kept())
+                    .lock_for_update()
+                    .first()
+                    .await?
+                else {
+                    return Ok(None);
+                };
                 live.cancel(input.reason.clone()).await?;
                 live.trash().await?;
-                Ok(live)
+                Ok(Some(live))
             })
             .await?;
+            // Superseded meanwhile: the toggle runs as if after that decision, so it approves.
+            let Some(withdrawn) = withdrawn else {
+                return Box::pin(self.execute(input)).await;
+            };
             // Toggling off withdraws the approval, so it announces it as cancelling does.
             ApprovalCancelled {
                 approval: withdrawn.clone(),
