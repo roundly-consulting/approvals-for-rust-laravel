@@ -1,9 +1,9 @@
 //! One row per decision: who decided (the actor), on what (the approvable), in which slot
 //! (standalone, a request, or a request's stage), and its status.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("approvals", |table| {
             table.id();

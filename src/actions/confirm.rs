@@ -34,7 +34,13 @@ impl Confirm {
                 confirmation: confirmation.id,
             });
         }
-        answering::claim_or_refuse(&mut confirmation, ConfirmationStatus::Confirmed, None, now).await?;
+        Box::pin(answering::claim_or_refuse(
+            &mut confirmation,
+            ConfirmationStatus::Confirmed,
+            None,
+            now,
+        ))
+        .await?;
         ApprovalConfirmationConfirmed {
             confirmation: confirmation.clone(),
             person: person.clone(),

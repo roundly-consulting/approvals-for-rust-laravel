@@ -1,8 +1,8 @@
 //! Staged (sequential) rounds, the stage-rejection policy and the workflow preset's name.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("approval_requests", |table| {
             // SQLite reads boolean defaults back as '0' / '1', as the PHP twin writes them.

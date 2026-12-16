@@ -27,7 +27,7 @@ and rules as its PHP twin, [Approvals for Laravel](https://github.com/roundly-co
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2.
+Requires Rust 1.99 and Laravel Rust 0.3.
 
 ```bash
 cargo add approvals-for-rust-laravel

@@ -1,8 +1,8 @@
 //! Single-use confirmations: one person confirms one exact action (its payload hash), once.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("approval_confirmations", |table| {
             table.id();

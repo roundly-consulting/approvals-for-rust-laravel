@@ -26,7 +26,7 @@ impl RequestApproval {
         shared::authorize(&input.actor, &input.approvable).await?;
         let models = host_models().await;
         let target = shared::decision_target(&models, &input.actor, &input.approvable, input.request, false).await?;
-        shared::guard_subject_version(&models, &target).await?;
+        Box::pin(shared::guard_subject_version(&models, &target)).await?;
         shared::lapse_overdue_decision(&target).await?;
         let (approval, asked) = shared::write_in_slot(async || {
             shared::ensure_round_still_open(target.request.as_ref()).await?;

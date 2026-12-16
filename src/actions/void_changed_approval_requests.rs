@@ -34,7 +34,7 @@ impl VoidChangedApprovalRequests {
         };
         let mut voided = 0;
         for round in rounds {
-            if void_if_changed(round, &current).await? {
+            if Box::pin(void_if_changed(round, &current)).await? {
                 voided += 1;
             }
         }
@@ -47,7 +47,7 @@ async fn void_if_changed(mut round: ApprovalRequest, current: &str) -> Result<bo
     if round.lapse_if_overdue().await? {
         return Ok(false);
     }
-    let voided = shared::transaction(async || {
+    let voided = Box::pin(shared::transaction(async || {
         let locked = ApprovalRequest::query()
             .filter(ApprovalRequest::id.eq(round.id))
             .lock_for_update()
@@ -65,7 +65,7 @@ async fn void_if_changed(mut round: ApprovalRequest, current: &str) -> Result<bo
         } else {
             None
         })
-    })
+    }))
     .await?;
     let Some((voided, opened_with)) = voided else {
         return Ok(false);

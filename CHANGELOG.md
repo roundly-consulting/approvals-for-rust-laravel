@@ -8,6 +8,7 @@ All notable changes to `approvals-for-rust-laravel` are documented in this file.
 
 ### Changed
 
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
 - `approvals()` and `ApprovalsManager` return an error instead of panicking outside a running
   application.
 - Host keys are read only in their canonical spelling: the string `"5"` is the integer `5`, and

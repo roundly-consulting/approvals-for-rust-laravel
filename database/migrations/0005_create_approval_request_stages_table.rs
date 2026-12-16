@@ -1,8 +1,8 @@
 //! The stages of a staged round, in order: each with its own rule and approvers.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("approval_request_stages", |table| {
             table.id();

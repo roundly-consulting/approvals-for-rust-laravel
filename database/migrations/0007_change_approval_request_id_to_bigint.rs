@@ -3,9 +3,9 @@
 //! `ulid-keys` features retype only the host morph columns), so there is nothing to change: the
 //! file keeps the migration order identical to the PHP twin's.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 #[allow(clippy::unused_async)] // the migration signature is async
-pub async fn migrate(_tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(_tx: &mut Transaction<'_>) -> laravel::Result<()> {
     Ok(())
 }

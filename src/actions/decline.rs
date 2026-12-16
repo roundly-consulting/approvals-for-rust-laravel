@@ -27,7 +27,13 @@ impl Decline {
         let mut confirmation = confirmation.clone();
         confirmation.refresh().await?;
         answering::refuse_unanswerable(&mut confirmation, person, now).await?;
-        answering::claim_or_refuse(&mut confirmation, ConfirmationStatus::Declined, reason, now).await?;
+        Box::pin(answering::claim_or_refuse(
+            &mut confirmation,
+            ConfirmationStatus::Declined,
+            reason,
+            now,
+        ))
+        .await?;
         ApprovalConfirmationDeclined {
             confirmation: confirmation.clone(),
             person: person.clone(),

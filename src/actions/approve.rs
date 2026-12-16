@@ -37,7 +37,7 @@ impl Approve {
         let models = host_models().await;
         let attempt = async || {
             let target = shared::decision_target(&models, &input.actor, &input.approvable, input.request, true).await?;
-            shared::guard_subject_version(&models, &target).await?;
+            Box::pin(shared::guard_subject_version(&models, &target)).await?;
             shared::lapse_overdue_decision(&target).await?;
             let recorded = shared::write_in_slot(async || {
                 shared::write_decision(&models, &target, ApprovalStatus::Approved, &fields).await
@@ -49,7 +49,7 @@ impl Approve {
         // it) refuses the write; the decision is worked out again, for the stage open now.
         let mut tries = 1;
         let outcome = loop {
-            match attempt().await {
+            match Box::pin(attempt()).await {
                 Err(ApprovalsError::StageNotOpen { .. }) if tries < 3 => tries += 1,
                 outcome => break outcome,
             }
@@ -66,7 +66,7 @@ impl Approve {
             // The same decision is already recorded; its round may still be unresolved when the
             // call that wrote it lost its follow-up (a dropped future), so settle it now.
             if let Some(mut request) = target.request {
-                request.resolve().await?;
+                Box::pin(request.resolve()).await?;
             }
             return Ok(recorded.approval);
         }
@@ -92,7 +92,7 @@ impl Approve {
         )
         .await?;
         if let Some(mut request) = target.request {
-            request.resolve().await?;
+            Box::pin(request.resolve()).await?;
         }
         Ok(recorded.approval)
     }

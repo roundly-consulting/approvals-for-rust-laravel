@@ -44,7 +44,7 @@ impl RecheckApprovalThreshold {
             return Ok(None);
         }
         let models = host_models().await;
-        let verdict = shared::transaction(async || {
+        let verdict = Box::pin(shared::transaction(async || {
             let locked = ApprovalRequest::query()
                 .filter(ApprovalRequest::id.eq(round.id))
                 .lock_for_update()
@@ -62,7 +62,7 @@ impl RecheckApprovalThreshold {
                 verdict.closed_as = Some(outcome);
             }
             Ok(Some(verdict))
-        })
+        }))
         .await?;
         if let Some(verdict) = &verdict
             && verdict.closed_as.is_some()

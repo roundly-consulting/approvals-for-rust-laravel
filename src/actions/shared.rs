@@ -416,8 +416,7 @@ pub(crate) async fn guard_subject_version(models: &HostModels, target: &Decision
     }
     let voided = mode == FingerprintMode::Void;
     if voided {
-        VoidChangedApprovalRequests
-            .execute(SubjectRounds::new(target.approvable.clone()).within(request))
+        Box::pin(VoidChangedApprovalRequests.execute(SubjectRounds::new(target.approvable.clone()).within(request)))
             .await?;
     }
     Err(ApprovalsError::ChangedSubject {

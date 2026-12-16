@@ -40,12 +40,12 @@ pub(crate) async fn claim_or_refuse(
 ) -> Result<(), ApprovalsError> {
     let start = confirmation.clone();
     let slot = std::sync::Mutex::new(None);
-    let outcome = db::transaction_with_attempts(3, async |_tx| {
+    let outcome = Box::pin(db::transaction_with_attempts(3, async |_tx| {
         let mut row = start;
         let claimed = row.claim(outcome, reason, Some(now)).await.map_err(framework)?;
         keep(&slot, (claimed, row));
         Ok(())
-    })
+    }))
     .await;
     let claimed = committed(outcome, &slot).map_err(ApprovalsError::lift)?;
     let (claimed, row) = claimed;

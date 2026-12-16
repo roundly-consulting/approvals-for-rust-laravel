@@ -31,7 +31,7 @@ impl ApprovalsApi for ApprovalsManager {
 
     async fn ask(&self, input: data::Ask) -> Result<Approval, ApprovalsError> {
         running()?;
-        actions::RequestApproval.execute(input).await
+        Box::pin(actions::RequestApproval.execute(input)).await
     }
 
     async fn cancel(&self, input: data::Cancel) -> Result<Option<Approval>, ApprovalsError> {
@@ -87,12 +87,12 @@ impl ApprovalsApi for ApprovalsManager {
 
     async fn void_if_changed(&self, input: data::SubjectRounds) -> Result<u64, ApprovalsError> {
         running()?;
-        actions::VoidChangedApprovalRequests.execute(input).await
+        Box::pin(actions::VoidChangedApprovalRequests.execute(input)).await
     }
 
     async fn recheck_threshold(&self, input: data::Recheck) -> Result<Option<ThresholdVerdict>, ApprovalsError> {
         running()?;
-        actions::RecheckApprovalThreshold.execute(input).await
+        Box::pin(actions::RecheckApprovalThreshold.execute(input)).await
     }
 
     async fn is_approved_by(&self, approvable: &ModelRef, actor: &ModelRef) -> Result<bool, ApprovalsError> {
@@ -219,7 +219,7 @@ impl ApprovalsApi for ApprovalsManager {
         hash: &str,
     ) -> Result<ApprovalConfirmation, ApprovalsError> {
         running()?;
-        actions::Confirm.execute(confirmation, person, hash).await
+        Box::pin(actions::Confirm.execute(confirmation, person, hash)).await
     }
 
     async fn decline(
@@ -229,7 +229,7 @@ impl ApprovalsApi for ApprovalsManager {
         reason: Option<String>,
     ) -> Result<ApprovalConfirmation, ApprovalsError> {
         running()?;
-        actions::Decline.execute(confirmation, person, reason).await
+        Box::pin(actions::Decline.execute(confirmation, person, reason)).await
     }
 
     async fn pending_confirmations_for(&self, person: &ModelRef) -> Result<Vec<ApprovalConfirmation>, ApprovalsError> {

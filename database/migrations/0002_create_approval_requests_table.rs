@@ -1,8 +1,8 @@
 //! A multi-approver round on a subject: its rule, the approvers it names and its outcome.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("approval_requests", |table| {
             table.id();

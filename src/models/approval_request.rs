@@ -219,7 +219,7 @@ impl ApprovalRequest {
         // Under the round's row lock, which every decision write takes too: the tally and the
         // close (or a stage's settle) see no decision written or withdrawn in between.
         let id = self.id;
-        let resolved = crate::actions::shared::transaction(async || {
+        let resolved = Box::pin(crate::actions::shared::transaction(async || {
             let Some(mut locked) = ApprovalRequest::query()
                 .filter(ApprovalRequest::id.eq(id))
                 .lock_for_update()
@@ -230,7 +230,7 @@ impl ApprovalRequest {
             };
             locked.resolve_locked().await?;
             Ok(Some(locked))
-        })
+        }))
         .await?;
         if let Some(resolved) = resolved {
             *self = resolved;
