@@ -7,7 +7,7 @@ mod common;
 
 use approvals_for_rust_laravel::{
     ApprovalStatus, ApprovalsError, ApprovalsServiceProvider, Approve, GivesApprovals, HasApprovals, ModelRef,
-    OpenRequest, RequiresApproval, approvals,
+    OpenRequest, RequiresApproval, SoftDeletable, approvals,
 };
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
@@ -36,6 +36,7 @@ struct Invoice {
 }
 
 impl GivesApprovals for User {}
+impl SoftDeletable for User {} // or `const DELETED_AT: Option<&'static str> = Some("deleted_at");`
 impl HasApprovals for Invoice {}
 impl RequiresApproval for Invoice {}
 

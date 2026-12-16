@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use approvals_for_rust_laravel::models::ApprovalRequest;
 use approvals_for_rust_laravel::{
     ApprovalsServiceProvider, DecisionGate, GivesApprovals, HasApprovals, RequiresApproval, ResolvesDelegationScope,
-    ResolvesExcludedApprovers,
+    ResolvesExcludedApprovers, SoftDeletable,
 };
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::{create, model};
@@ -33,9 +33,11 @@ pub struct User {
     pub deleted_at: Option<Timestamp>,
 }
 
-impl GivesApprovals for User {
+impl SoftDeletable for User {
     const DELETED_AT: Option<&'static str> = Some("deleted_at");
+}
 
+impl GivesApprovals for User {
     fn approval_weight(&self, _approvable: Option<&ModelRef>) -> i64 {
         self.weight
     }

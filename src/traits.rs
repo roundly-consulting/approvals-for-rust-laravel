@@ -4,6 +4,7 @@
 
 use laravel::model::Model;
 use laravel::time::Timestamp;
+use package_toolkit_for_rust_laravel::database::SoftDeletable;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::data::{self, ApprovalProgress, StageDefinition};
@@ -20,11 +21,11 @@ fn reference<M: Model<Key = HostKey>>(model: &M) -> ModelRef {
 /// A host model that decides on approvables (a user, a team member). Register it with
 /// [`ApprovalsServiceProvider::approver`](crate::ApprovalsServiceProvider::approver) so its
 /// weight and existence can be read back from a stored `{type, id}`.
-pub trait GivesApprovals: Model<Key = HostKey> + Send + Sync + 'static {
-    /// The soft-delete column, when the model emulates soft deletes: a trashed approver no
-    /// longer exists for the threshold re-check.
-    const DELETED_AT: Option<&'static str> = None;
-
+///
+/// It is also [`SoftDeletable`](crate::SoftDeletable) (re-exported from the toolkit): when its
+/// `DELETED_AT` names a column, a trashed approver no longer exists for the threshold re-check, as
+/// PHP's `SoftDeletes` scope hides it.
+pub trait GivesApprovals: Model<Key = HostKey> + SoftDeletable + Send + Sync + 'static {
     /// The weight this approver's decisions carry towards a quorum or weighted threshold on
     /// `approvable` (1 by default; negative reads as 0).
     fn approval_weight(&self, approvable: Option<&ModelRef>) -> i64 {

@@ -13,6 +13,11 @@ All notable changes to `approvals-for-rust-laravel` are documented in this file.
   subject, decided by, delegator, delegate, scope, person) is bound and stored lower case, as PHP's
   `HasUlids` writes it, so rows the PHP twin wrote match on PostgreSQL and SQLite. Host models
   keyed by ULID declare `id: HostKey`; an upper-case spelling is still read as the same key.
+- `GivesApprovals` builds on the toolkit's shared `SoftDeletable` (re-exported at the crate root)
+  instead of its own `DELETED_AT` constant: move `const DELETED_AT` from `impl GivesApprovals` to
+  `impl SoftDeletable for <Model>` (an empty `impl` for a model without soft deletes). A trashed
+  approver is still hidden from the existence and weight checks; the fingerprint read still sees
+  trashed subjects, as PHP's `fresh()` does.
 - `approvals()` and `ApprovalsManager` return an error instead of panicking outside a running
   application.
 - Host keys are read only in their canonical spelling: the string `"5"` is the integer `5`, and

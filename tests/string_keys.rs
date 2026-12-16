@@ -8,7 +8,7 @@ use approvals_for_rust_laravel::models::{Approval, ApprovalRequest};
 use approvals_for_rust_laravel::{
     ApprovalRule, ApprovalStatus, ApprovalsError, ApprovalsServiceProvider, ConfirmationRefusal, GivesApprovals,
     HasApprovals, HostKey, ModelRef, NamedApprover, OpenRequest, Recheck, RefKey, RequestConfirmation,
-    RequiresApproval, approvals, host_key_type,
+    RequiresApproval, SoftDeletable, approvals, host_key_type,
 };
 use laravel::model::{create, model, update};
 use laravel::testing::prelude::*;
@@ -35,9 +35,11 @@ pub struct Reviewer {
     pub deleted_at: Option<Timestamp>,
 }
 
-impl GivesApprovals for Reviewer {
+impl SoftDeletable for Reviewer {
     const DELETED_AT: Option<&'static str> = Some("deleted_at");
+}
 
+impl GivesApprovals for Reviewer {
     fn approval_weight(&self, _approvable: Option<&ModelRef>) -> i64 {
         self.weight
     }

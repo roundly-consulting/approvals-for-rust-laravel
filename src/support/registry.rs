@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 use std::pin::Pin;
 use std::sync::{Arc, RwLock};
 
-use laravel::db::col;
 use package_toolkit_for_rust_laravel::database;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
@@ -95,34 +94,29 @@ impl HostModels {
     }
 }
 
-async fn load<M: laravel::model::Model<Key = HostKey>>(
-    id: HostKey,
-    deleted_at: Option<&'static str>,
-) -> laravel::Result<Option<M>> {
-    let query = database::query::<M>();
-    let query = match deleted_at {
-        Some(column) => query.filter(col(column).is_null()),
-        None => query,
-    };
-    query.find(id).await
+/// An approver as stored now, through its own query: a trashed one ([`SoftDeletable`](crate::SoftDeletable)) is
+/// hidden, as PHP's `SoftDeletes` scope hides it from `ApproverAvailability`.
+async fn approver<M: GivesApprovals>(id: HostKey) -> laravel::Result<Option<M>> {
+    database::query_without_trashed::<M>().find(id).await
 }
 
 fn weight_of<M: GivesApprovals>(id: HostKey, approvable: Option<ModelRef>) -> Boxed<Option<i64>> {
     Box::pin(async move {
-        let model = load::<M>(id, <M as GivesApprovals>::DELETED_AT).await?;
+        let model = approver::<M>(id).await?;
         Ok(model.map(|model| model.approval_weight(approvable.as_ref())))
     })
 }
 
 fn fingerprint_of<M: HasApprovals>(id: HostKey) -> Boxed<Option<String>> {
     Box::pin(async move {
-        let model = load::<M>(id, None).await?;
+        // PHP reads the fingerprint from `fresh()`, which skips global scopes: trashed or not.
+        let model = database::query::<M>().find(id).await?;
         Ok(model.and_then(|model| model.approval_fingerprint()))
     })
 }
 
 fn exists<M: GivesApprovals>(id: HostKey) -> Boxed<bool> {
-    Box::pin(async move { Ok(load::<M>(id, <M as GivesApprovals>::DELETED_AT).await?.is_some()) })
+    Box::pin(async move { Ok(approver::<M>(id).await?.is_some()) })
 }
 
 /// The running application's registry (an empty one when the provider didn't run).

@@ -47,9 +47,10 @@ approvals-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or 
 Implement the traits on the deciding model and the decided-on model, and register both:
 
 ```rust
-use approvals_for_rust_laravel::{ApprovalsServiceProvider, GivesApprovals, HasApprovals, RequiresApproval};
+use approvals_for_rust_laravel::{ApprovalsServiceProvider, GivesApprovals, HasApprovals, RequiresApproval, SoftDeletable};
 
 impl GivesApprovals for User {}
+impl SoftDeletable for User {} // or `const DELETED_AT: Option<&'static str> = Some("deleted_at");`
 impl HasApprovals for Invoice {}
 impl RequiresApproval for Invoice {}
 
