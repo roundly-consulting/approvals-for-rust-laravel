@@ -88,18 +88,14 @@ fn new_key() -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        laravel::str::ulid()
+        HostKey::generate()
     }
 }
 
-/// The other spelling of a key: upper-case for a UUID (refused), lower-case for a ULID (the one
-/// PHP's `HasUlids` stores, accepted).
+/// The other spelling of a key: upper case, refused for a UUID and accepted for a ULID (stored lower
+/// case, as PHP's `HasUlids` writes it; upper case is how `Ulid` prints it).
 fn respelled(id: HostKey) -> String {
-    if host_key_type() == "uuid" {
-        id.to_string().to_uppercase()
-    } else {
-        id.to_string().to_lowercase()
-    }
+    id.to_string().to_uppercase()
 }
 
 fn configure(key_type: &str) -> laravel::foundation::ApplicationBuilder {
@@ -292,7 +288,7 @@ async fn a_key_this_build_does_not_store_is_refused(app: Application) -> laravel
     }
     assert_eq!(Approval::query().count().await?, 0);
 
-    // The other spelling PHP accepts: a lower-case ULID is the same approver; an upper-case UUID
+    // The other spelling: an upper-case ULID is the same approver; an upper-case UUID
     // is refused.
     let respelled = ModelRef::new("reviewer", respelled(lead.id));
     let request = shipped
@@ -344,8 +340,8 @@ async fn a_key_type_other_than_the_build_stores_stops_the_boot() {
         .unwrap_or_else(|error| panic!("{error}"));
 }
 
-/// The fake matches a key in either spelling the real API accepts: a ULID written lower case (as
-/// PHP's `HasUlids` stores it) is the upper-case one `ModelRef::of` gives.
+/// The fake matches a key in either spelling the real API accepts: a ULID written upper case (as
+/// `Ulid` prints it) is the lower-case one `ModelRef::of` gives.
 #[cfg(feature = "ulid-keys")]
 #[laravel::test(app = keyed)]
 async fn the_fake_matches_a_ulid_in_either_case(app: Application) -> laravel::Result<()> {
@@ -361,5 +357,40 @@ async fn the_fake_matches_a_ulid_in_either_case(app: Application) -> laravel::Re
         ))
         .await?;
     fake.assert_approved(&refs(&shipped), Some(&refs(&lead)));
+    Ok(())
+}
+
+/// Q28: ULID host keys are bound and stored lower case, as PHP's `HasUlids` writes them, so rows the
+/// PHP twin wrote match however the caller spells the key.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = keyed)]
+async fn ulid_host_keys_are_stored_and_matched_lower_case(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (lead, shipped) = (reviewer("lead", 1).await?, release(None).await?);
+    let upper = |kind: &str, id: HostKey| ModelRef::new(kind.to_owned(), id.to_string().to_uppercase());
+    approvals()
+        .await?
+        .approve(approvals_for_rust_laravel::Approve::new(
+            upper("release", shipped.id),
+            upper("reviewer", lead.id),
+        ))
+        .await?;
+    let actors: Vec<String> = laravel::db::table("approvals")
+        .select(["actor_id"])
+        .pluck("actor_id")
+        .await?;
+    let approvables: Vec<String> = laravel::db::table("approvals")
+        .select(["approvable_id"])
+        .pluck("approvable_id")
+        .await?;
+    assert_eq!(actors, vec![lead.id.to_string().to_lowercase()]);
+    assert_eq!(approvables, vec![shipped.id.to_string().to_lowercase()]);
+    let lower = |kind: &str, id: HostKey| ModelRef::new(kind.to_owned(), id.to_string().to_lowercase());
+    assert!(
+        approvals()
+            .await?
+            .is_approved_by(&lower("release", shipped.id), &lower("reviewer", lead.id))
+            .await?
+    );
     Ok(())
 }
