@@ -27,7 +27,7 @@ and rules as its PHP twin, [Approvals for Laravel](https://github.com/roundly-co
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 ```bash
 cargo add approvals-for-rust-laravel
@@ -39,7 +39,7 @@ or `database-sqlite`) completes the build. Hosts keyed by UUID or ULID (`APPROVA
 feature in `Cargo.toml`:
 
 ```toml
-approvals-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"
+approvals-for-rust-laravel = { version = "0.2", features = ["uuid-keys"] } # or "ulid-keys"
 ```
 
 ## Usage
